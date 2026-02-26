@@ -1,0 +1,966 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mavericka Multi-Agent System Design</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'Segoe UI', Arial, sans-serif; background: #0f1117; color: #e2e8f0; line-height: 1.6; }
+
+  .header {
+    background: linear-gradient(135deg, #1a1f2e 0%, #16213e 50%, #0f3460 100%);
+    padding: 48px 40px 40px;
+    border-bottom: 1px solid #2d3748;
+    position: relative;
+    overflow: hidden;
+  }
+  .header::before {
+    content: '';
+    position: absolute; top: -50%; left: -10%;
+    width: 400px; height: 400px;
+    background: radial-gradient(circle, rgba(99,102,241,0.15) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .header-badge {
+    display: inline-block; background: rgba(99,102,241,0.2); border: 1px solid rgba(99,102,241,0.4);
+    color: #a5b4fc; padding: 4px 14px; border-radius: 20px; font-size: 12px;
+    font-weight: 600; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 16px;
+  }
+  .header h1 { font-size: 36px; font-weight: 800; color: #fff; margin-bottom: 8px; }
+  .header h1 span { color: #818cf8; }
+  .header p { color: #94a3b8; font-size: 16px; max-width: 700px; }
+  .header-meta { display: flex; gap: 24px; margin-top: 24px; }
+  .header-meta span { font-size: 13px; color: #64748b; display: flex; align-items: center; gap: 6px; }
+  .header-meta span strong { color: #94a3b8; }
+
+  .container { max-width: 1200px; margin: 0 auto; padding: 40px 32px; }
+
+  /* TOC */
+  .toc { background: #1a1f2e; border: 1px solid #2d3748; border-radius: 12px; padding: 28px 32px; margin-bottom: 40px; }
+  .toc h3 { font-size: 14px; letter-spacing: 1px; text-transform: uppercase; color: #64748b; margin-bottom: 16px; }
+  .toc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 24px; }
+  .toc a { color: #818cf8; text-decoration: none; font-size: 14px; display: flex; align-items: center; gap: 8px; padding: 4px 0; transition: color 0.2s; }
+  .toc a:hover { color: #c7d2fe; }
+  .toc-num { color: #4b5563; font-size: 12px; width: 20px; }
+
+  /* Section */
+  .section { margin-bottom: 48px; }
+  .section-header {
+    display: flex; align-items: center; gap: 16px; margin-bottom: 24px;
+    padding-bottom: 16px; border-bottom: 1px solid #1e293b;
+  }
+  .section-icon {
+    width: 44px; height: 44px; border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px; flex-shrink: 0;
+  }
+  .icon-blue { background: rgba(59,130,246,0.15); border: 1px solid rgba(59,130,246,0.3); }
+  .icon-purple { background: rgba(139,92,246,0.15); border: 1px solid rgba(139,92,246,0.3); }
+  .icon-green { background: rgba(34,197,94,0.15); border: 1px solid rgba(34,197,94,0.3); }
+  .icon-orange { background: rgba(249,115,22,0.15); border: 1px solid rgba(249,115,22,0.3); }
+  .icon-red { background: rgba(239,68,68,0.15); border: 1px solid rgba(239,68,68,0.3); }
+  .icon-cyan { background: rgba(6,182,212,0.15); border: 1px solid rgba(6,182,212,0.3); }
+  .icon-yellow { background: rgba(234,179,8,0.15); border: 1px solid rgba(234,179,8,0.3); }
+  .section-title h2 { font-size: 22px; font-weight: 700; color: #f1f5f9; }
+  .section-title p { font-size: 14px; color: #64748b; margin-top: 2px; }
+
+  /* Architecture Overview */
+  .arch-diagram {
+    background: #1a1f2e; border: 1px solid #2d3748; border-radius: 12px;
+    padding: 32px; margin-bottom: 24px; text-align: center;
+  }
+  .arch-layer {
+    border: 1px dashed #374151; border-radius: 8px; padding: 16px 24px;
+    margin-bottom: 12px; position: relative;
+  }
+  .arch-label {
+    position: absolute; top: -10px; left: 16px; background: #1a1f2e;
+    font-size: 11px; letter-spacing: 1px; text-transform: uppercase; padding: 0 8px;
+  }
+  .arch-nodes { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+  .arch-node {
+    padding: 8px 16px; border-radius: 6px; font-size: 13px; font-weight: 600;
+    border: 1px solid;
+  }
+  .node-entry { background: rgba(99,102,241,0.15); border-color: rgba(99,102,241,0.5); color: #a5b4fc; }
+  .node-router { background: rgba(234,179,8,0.15); border-color: rgba(234,179,8,0.5); color: #fde047; }
+  .node-agent { background: rgba(34,197,94,0.15); border-color: rgba(34,197,94,0.5); color: #86efac; }
+  .node-db { background: rgba(239,68,68,0.15); border-color: rgba(239,68,68,0.5); color: #fca5a5; }
+  .node-tool { background: rgba(6,182,212,0.15); border-color: rgba(6,182,212,0.5); color: #67e8f9; }
+  .node-memory { background: rgba(249,115,22,0.15); border-color: rgba(249,115,22,0.5); color: #fdba74; }
+
+  .arrow-down { text-align: center; color: #374151; font-size: 20px; margin: 4px 0; }
+
+  /* Intent cards */
+  .intent-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .intent-card {
+    background: #1a1f2e; border: 1px solid #2d3748; border-radius: 10px;
+    padding: 20px; transition: border-color 0.2s;
+  }
+  .intent-card:hover { border-color: #4b5563; }
+  .intent-header { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .intent-icon { width: 32px; height: 32px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 16px; }
+  .intent-name { font-size: 14px; font-weight: 700; color: #e2e8f0; }
+  .intent-agent { font-size: 11px; color: #64748b; margin-top: 2px; }
+  .intent-desc { font-size: 13px; color: #94a3b8; }
+  .intent-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+  .tag { font-size: 11px; padding: 2px 8px; border-radius: 4px; font-weight: 500; }
+  .tag-blue { background: rgba(59,130,246,0.15); color: #93c5fd; }
+  .tag-green { background: rgba(34,197,94,0.15); color: #86efac; }
+  .tag-orange { background: rgba(249,115,22,0.15); color: #fdba74; }
+  .tag-red { background: rgba(239,68,68,0.15); color: #fca5a5; }
+  .tag-purple { background: rgba(139,92,246,0.15); color: #c4b5fd; }
+
+  /* Agent workflow boxes */
+  .agent-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .agent-box {
+    background: #1a1f2e; border-radius: 12px; overflow: hidden;
+  }
+  .agent-box-header {
+    padding: 16px 20px; display: flex; align-items: center; gap: 12px;
+  }
+  .agent-box-icon { font-size: 22px; }
+  .agent-box-name { font-size: 15px; font-weight: 700; color: #f1f5f9; }
+  .agent-box-sub { font-size: 12px; opacity: 0.7; }
+  .agent-box-body { padding: 16px 20px; border-top: 1px solid #0f1117; }
+  .agent-step { display: flex; gap: 12px; margin-bottom: 10px; align-items: flex-start; }
+  .step-num {
+    width: 22px; height: 22px; border-radius: 50%; display: flex; align-items: center;
+    justify-content: center; font-size: 11px; font-weight: 700; flex-shrink: 0; margin-top: 2px;
+  }
+  .agent-step p { font-size: 13px; color: #94a3b8; }
+  .agent-step p strong { color: #e2e8f0; }
+
+  .ah-green { background: rgba(34,197,94,0.2); border: 1px solid rgba(34,197,94,0.4); }
+  .ah-blue { background: rgba(59,130,246,0.2); border: 1px solid rgba(59,130,246,0.4); }
+  .ah-purple { background: rgba(139,92,246,0.2); border: 1px solid rgba(139,92,246,0.4); }
+  .ah-orange { background: rgba(249,115,22,0.2); border: 1px solid rgba(249,115,22,0.4); }
+  .ah-red { background: rgba(239,68,68,0.2); border: 1px solid rgba(239,68,68,0.4); }
+  .ah-cyan { background: rgba(6,182,212,0.2); border: 1px solid rgba(6,182,212,0.4); }
+  .ah-yellow { background: rgba(234,179,8,0.2); border: 1px solid rgba(234,179,8,0.4); }
+
+  .sn-green { background: rgba(34,197,94,0.2); color: #86efac; }
+  .sn-blue { background: rgba(59,130,246,0.2); color: #93c5fd; }
+  .sn-purple { background: rgba(139,92,246,0.2); color: #c4b5fd; }
+  .sn-orange { background: rgba(249,115,22,0.2); color: #fdba74; }
+  .sn-red { background: rgba(239,68,68,0.2); color: #fca5a5; }
+  .sn-cyan { background: rgba(6,182,212,0.2); color: #67e8f9; }
+  .sn-yellow { background: rgba(234,179,8,0.2); color: #fde047; }
+
+  /* Negotiation */
+  .nego-flow { background: #1a1f2e; border: 1px solid #2d3748; border-radius: 12px; padding: 28px; }
+  .nego-states { display: flex; align-items: center; gap: 0; flex-wrap: wrap; }
+  .nego-state {
+    background: #0f1117; border: 1px solid #374151; border-radius: 8px;
+    padding: 14px 18px; font-size: 13px; flex: 1; min-width: 120px;
+  }
+  .nego-state .state-name { font-weight: 700; color: #e2e8f0; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .nego-state .state-desc { color: #64748b; font-size: 12px; margin-top: 4px; }
+  .nego-state .state-price { color: #fde047; font-size: 11px; margin-top: 6px; font-weight: 600; }
+  .nego-arrow { color: #374151; font-size: 24px; padding: 0 8px; flex-shrink: 0; }
+
+  /* DB Table */
+  .db-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .db-table th { background: #111827; padding: 10px 14px; text-align: left; color: #64748b; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid #1e293b; }
+  .db-table td { padding: 10px 14px; border-bottom: 1px solid #1a2233; color: #94a3b8; vertical-align: top; }
+  .db-table tr:last-child td { border-bottom: none; }
+  .db-table tr:hover td { background: #1e293b22; }
+  .db-table td:first-child { color: #e2e8f0; font-weight: 500; font-family: monospace; font-size: 12px; }
+  .db-wrap { background: #1a1f2e; border: 1px solid #2d3748; border-radius: 12px; overflow: hidden; margin-bottom: 16px; }
+
+  /* Callout */
+  .callout { border-radius: 8px; padding: 14px 18px; margin: 16px 0; display: flex; gap: 12px; align-items: flex-start; }
+  .callout-icon { font-size: 18px; flex-shrink: 0; }
+  .callout-body { font-size: 13px; }
+  .callout-body strong { display: block; margin-bottom: 4px; font-size: 14px; }
+  .callout-blue { background: rgba(59,130,246,0.1); border: 1px solid rgba(59,130,246,0.25); color: #93c5fd; }
+  .callout-yellow { background: rgba(234,179,8,0.1); border: 1px solid rgba(234,179,8,0.25); color: #fde047; }
+  .callout-green { background: rgba(34,197,94,0.1); border: 1px solid rgba(34,197,94,0.25); color: #86efac; }
+
+  /* Code */
+  pre { background: #0d1117; border: 1px solid #21262d; border-radius: 8px; padding: 20px; font-size: 12px; overflow-x: auto; color: #c9d1d9; line-height: 1.7; margin: 16px 0; }
+  .code-comment { color: #8b949e; }
+  .code-key { color: #79c0ff; }
+  .code-str { color: #a5d6ff; }
+  .code-val { color: #ffa657; }
+
+  /* Flow diagram */
+  .flow { display: flex; flex-direction: column; gap: 0; align-items: flex-start; }
+  .flow-item {
+    display: flex; align-items: flex-start; gap: 16px; width: 100%;
+  }
+  .flow-connector { display: flex; flex-direction: column; align-items: center; width: 40px; flex-shrink: 0; }
+  .flow-dot { width: 14px; height: 14px; border-radius: 50%; border: 2px solid; flex-shrink: 0; margin-top: 4px; }
+  .flow-line { width: 2px; background: #1e293b; flex: 1; min-height: 20px; }
+  .flow-content { flex: 1; padding-bottom: 24px; }
+  .flow-content h4 { font-size: 14px; font-weight: 700; color: #e2e8f0; margin-bottom: 6px; }
+  .flow-content p { font-size: 13px; color: #64748b; }
+  .flow-content .flow-detail { 
+    background: #111827; border: 1px solid #1e293b; border-radius: 6px; 
+    padding: 10px 14px; margin-top: 10px; font-size: 12px; color: #64748b;
+    font-family: monospace;
+  }
+
+  /* N8n workflow steps */
+  .workflow-steps { counter-reset: step; }
+  .wf-step {
+    display: flex; gap: 16px; margin-bottom: 16px; align-items: flex-start;
+    background: #1a1f2e; border: 1px solid #2d3748; border-radius: 8px; padding: 16px;
+  }
+  .wf-step-num {
+    width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center;
+    justify-content: center; font-size: 14px; font-weight: 800; flex-shrink: 0;
+    background: rgba(99,102,241,0.2); color: #818cf8; border: 1px solid rgba(99,102,241,0.3);
+  }
+  .wf-step-content h4 { font-size: 14px; font-weight: 700; color: #e2e8f0; margin-bottom: 4px; }
+  .wf-step-content p { font-size: 13px; color: #64748b; }
+  .wf-step-content .node-type { 
+    display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 4px; margin-top: 6px;
+    background: rgba(139,92,246,0.15); color: #c4b5fd; border: 1px solid rgba(139,92,246,0.3);
+  }
+
+  /* Responsive */
+  @media (max-width: 768px) {
+    .intent-grid { grid-template-columns: 1fr 1fr; }
+    .agent-grid { grid-template-columns: 1fr; }
+    .toc-grid { grid-template-columns: 1fr; }
+    .nego-states { flex-direction: column; }
+    .nego-arrow { transform: rotate(90deg); }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-badge">System Design Document</div>
+  <h1>Mavericka <span>Multi-Agent</span> Architecture</h1>
+  <p>A complete blueprint for building a scalable, intent-aware Facebook E-commerce chatbot using n8n sub-workflows and specialized AI agents.</p>
+  <div class="header-meta">
+    <span>🤖 <strong>Platform:</strong> n8n + Facebook Messenger</span>
+    <span>🗄️ <strong>DB:</strong> Supabase (PostgreSQL)</span>
+    <span>📅 <strong>Version:</strong> v2.0 — Feb 2026</span>
+  </div>
+</div>
+
+<div class="container">
+
+  <!-- TOC -->
+  <div class="toc">
+    <h3>Contents</h3>
+    <div class="toc-grid">
+      <a href="#overview"><span class="toc-num">01</span> Architecture Overview</a>
+      <a href="#intents"><span class="toc-num">02</span> Intent Map</a>
+      <a href="#gateway"><span class="toc-num">03</span> Gateway (Orchestrator) Workflow</a>
+      <a href="#agents"><span class="toc-num">04</span> Sub-Agent Designs</a>
+      <a href="#negotiation"><span class="toc-num">05</span> Negotiation Engine</a>
+      <a href="#memory"><span class="toc-num">06</span> Memory & Context Strategy</a>
+      <a href="#db"><span class="toc-num">07</span> DB Schema Reference</a>
+      <a href="#prompts"><span class="toc-num">08</span> System Prompt Templates</a>
+    </div>
+  </div>
+
+  <!-- SECTION 1: OVERVIEW -->
+  <div class="section" id="overview">
+    <div class="section-header">
+      <div class="section-icon icon-blue">🏗️</div>
+      <div class="section-title">
+        <h2>Architecture Overview</h2>
+        <p>How the multi-agent system is structured and how agents communicate</p>
+      </div>
+    </div>
+
+    <div class="arch-diagram">
+      <div class="arch-layer">
+        <span class="arch-label" style="color:#818cf8">Entry Layer</span>
+        <div class="arch-nodes">
+          <span class="arch-node node-entry">📨 Facebook Webhook</span>
+          <span class="arch-node node-entry">💬 Messenger Message</span>
+          <span class="arch-node node-entry">💬 Post Comment</span>
+        </div>
+      </div>
+      <div class="arrow-down">↓</div>
+      <div class="arch-layer">
+        <span class="arch-label" style="color:#fde047">🧠 Gateway / Orchestrator Workflow</span>
+        <div class="arch-nodes">
+          <span class="arch-node node-router">Load Conversation History</span>
+          <span class="arch-node node-router">Intent Classification (LLM)</span>
+          <span class="arch-node node-router">Route to Sub-Workflow</span>
+        </div>
+      </div>
+      <div class="arrow-down">↓ calls sub-workflow via n8n Execute Workflow node</div>
+      <div class="arch-layer">
+        <span class="arch-label" style="color:#86efac">Sub-Agent Workflows</span>
+        <div class="arch-nodes">
+          <span class="arch-node node-agent">👋 Greeting Agent</span>
+          <span class="arch-node node-agent">🔍 Product Query Agent</span>
+          <span class="arch-node node-agent">🛒 Order Agent</span>
+          <span class="arch-node node-agent">💳 Payment Agent</span>
+          <span class="arch-node node-agent">🤝 Negotiation Agent</span>
+          <span class="arch-node node-agent">📦 Order Tracking Agent</span>
+          <span class="arch-node node-agent">🔧 Fallback Agent</span>
+        </div>
+      </div>
+      <div class="arrow-down">↓</div>
+      <div class="arch-layer">
+        <span class="arch-label" style="color:#fca5a5">Data Layer</span>
+        <div class="arch-nodes">
+          <span class="arch-node node-db">products</span>
+          <span class="arch-node node-db">leads / orders</span>
+          <span class="arch-node node-db">customers</span>
+          <span class="arch-node node-db">conversations</span>
+          <span class="arch-node node-db">n8n_chat_histories</span>
+          <span class="arch-node node-memory">Session State (JSON)</span>
+        </div>
+      </div>
+      <div class="arrow-down">↓</div>
+      <div class="arch-layer">
+        <span class="arch-label" style="color:#67e8f9">Output Layer</span>
+        <div class="arch-nodes">
+          <span class="arch-node node-tool">Send FB Message</span>
+          <span class="arch-node node-tool">Save to DB</span>
+          <span class="arch-node node-tool">Update Conversation Log</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="callout callout-blue">
+      <span class="callout-icon">💡</span>
+      <div class="callout-body">
+        <strong>Key Design Principle: Execute Workflow Node</strong>
+        In n8n, the Gateway calls sub-agents using the <strong>Execute Workflow</strong> node. Each sub-workflow receives a standardized input payload (customer_id, bot_id, message, history, session_state) and returns a standardized output (reply_text, updated_session_state, actions[]).
+      </div>
+    </div>
+  </div>
+
+  <!-- SECTION 2: INTENT MAP -->
+  <div class="section" id="intents">
+    <div class="section-header">
+      <div class="section-icon icon-purple">🎯</div>
+      <div class="section-title">
+        <h2>Intent Map</h2>
+        <p>All supported intents and which sub-agent handles them</p>
+      </div>
+    </div>
+
+    <div class="intent-grid">
+      <div class="intent-card">
+        <div class="intent-header">
+          <div class="intent-icon icon-green">👋</div>
+          <div>
+            <div class="intent-name">Greeting</div>
+            <div class="intent-agent">→ Greeting Agent</div>
+          </div>
+        </div>
+        <div class="intent-desc">Hi, hello, assalamu alaikum, good morning, hey there, সালাম — any opener. Returns a warm welcome with a quick menu of what the bot can do.</div>
+        <div class="intent-tags">
+          <span class="tag tag-green">First message</span>
+          <span class="tag tag-green">Re-engage</span>
+        </div>
+      </div>
+
+      <div class="intent-card">
+        <div class="intent-header">
+          <div class="intent-icon icon-blue">🔍</div>
+          <div>
+            <div class="intent-name">Product Query</div>
+            <div class="intent-agent">→ Product Query Agent</div>
+          </div>
+        </div>
+        <div class="intent-desc">Questions about quality, price, availability, variants (size/colour). Does vector similarity search on <code>products</code> table, then answers with product details.</div>
+        <div class="intent-tags">
+          <span class="tag tag-blue">Quality</span>
+          <span class="tag tag-blue">Price</span>
+          <span class="tag tag-blue">Availability</span>
+          <span class="tag tag-blue">Size/Colour</span>
+        </div>
+      </div>
+
+      <div class="intent-card">
+        <div class="intent-header">
+          <div class="intent-icon icon-orange">🛒</div>
+          <div>
+            <div class="intent-name">Order / Buy Intent</div>
+            <div class="intent-agent">→ Order Agent</div>
+          </div>
+        </div>
+        <div class="intent-desc">User says "I want to order", "buy", "কিনতে চাই" etc. Collects name, phone, address, product choice, size/colour, then creates a lead in DB.</div>
+        <div class="intent-tags">
+          <span class="tag tag-orange">Multi-turn</span>
+          <span class="tag tag-orange">DB Write</span>
+        </div>
+      </div>
+
+      <div class="intent-card">
+        <div class="intent-header">
+          <div class="intent-icon icon-purple">💳</div>
+          <div>
+            <div class="intent-name">Payment Intent</div>
+            <div class="intent-agent">→ Payment Agent</div>
+          </div>
+        </div>
+        <div class="intent-desc">Asks about payment methods, bKash/Nagad/COD options, confirms payment received, or user sends a payment screenshot. Updates payment_status on lead.</div>
+        <div class="intent-tags">
+          <span class="tag tag-purple">bKash</span>
+          <span class="tag tag-purple">COD</span>
+          <span class="tag tag-purple">Nagad</span>
+        </div>
+      </div>
+
+      <div class="intent-card">
+        <div class="intent-header">
+          <div class="intent-icon icon-cyan">📦</div>
+          <div>
+            <div class="intent-name">Order Tracking</div>
+            <div class="intent-agent">→ Tracking Agent</div>
+          </div>
+        </div>
+        <div class="intent-desc">"কোথায় আছে অর্ডার?", "order status", "delivery কখন" — fetches from <code>leads</code> by customer_id and replies with current delivery_status.</div>
+        <div class="intent-tags">
+          <span class="tag tag-blue">DB Read</span>
+          <span class="tag tag-blue">Status Check</span>
+        </div>
+      </div>
+
+      <div class="intent-card">
+        <div class="intent-header">
+          <div class="intent-icon icon-yellow">🤝</div>
+          <div>
+            <div class="intent-name">Negotiation</div>
+            <div class="intent-agent">→ Negotiation Agent</div>
+          </div>
+        </div>
+        <div class="intent-desc">User asks for discount or lower price. Bot reads original_price, discount_price, negotiation_price from DB and runs a human-like negotiation flow with hard floors.</div>
+        <div class="intent-tags">
+          <span class="tag tag-orange">State Machine</span>
+          <span class="tag tag-orange">Price Floor</span>
+          <span class="tag tag-orange">Bangla/English</span>
+        </div>
+      </div>
+
+      <div class="intent-card">
+        <div class="intent-header">
+          <div class="intent-icon icon-red">🆘</div>
+          <div>
+            <div class="intent-name">Fallback / Unknown</div>
+            <div class="intent-agent">→ Fallback Agent</div>
+          </div>
+        </div>
+        <div class="intent-desc">Any intent that doesn't match. Politely asks for clarification, offers menu options, or escalates to human support by setting locked_by flag.</div>
+        <div class="intent-tags">
+          <span class="tag tag-red">Human Handoff</span>
+          <span class="tag tag-red">Clarify</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SECTION 3: GATEWAY -->
+  <div class="section" id="gateway">
+    <div class="section-header">
+      <div class="section-icon icon-yellow">🧠</div>
+      <div class="section-title">
+        <h2>Gateway (Orchestrator) Workflow</h2>
+        <p>The master workflow that receives all messages and routes them</p>
+      </div>
+    </div>
+
+    <div class="workflow-steps">
+      <div class="wf-step">
+        <div class="wf-step-num">1</div>
+        <div class="wf-step-content">
+          <h4>Facebook Webhook Trigger</h4>
+          <p>Receives incoming Messenger messages. Extract: <code>sender.id</code>, <code>message.text</code>, <code>page_id</code>, <code>timestamp</code>. Filter out echo messages.</p>
+          <span class="node-type">Webhook Node</span>
+        </div>
+      </div>
+      <div class="wf-step">
+        <div class="wf-step-num">2</div>
+        <div class="wf-step-content">
+          <h4>Load Context (Supabase Query)</h4>
+          <p>Fetch last 10 messages from <code>n8n_chat_histories</code> by <code>session_id = fb_user_id + bot_id</code>. Also fetch customer record from <code>customers</code> table. Merge into a single context object.</p>
+          <span class="node-type">Supabase Node (SELECT)</span>
+        </div>
+      </div>
+      <div class="wf-step">
+        <div class="wf-step-num">3</div>
+        <div class="wf-step-content">
+          <h4>Check Human Lock</h4>
+          <p>If <code>conversations.locked_by</code> is set for this customer, skip AI and do nothing (human agent is handling). If <code>ai_messages_enabled = false</code> on the customer, also skip.</p>
+          <span class="node-type">IF Node</span>
+        </div>
+      </div>
+      <div class="wf-step">
+        <div class="wf-step-num">4</div>
+        <div class="wf-step-content">
+          <h4>Intent Classification (LLM Call)</h4>
+          <p>Send the last message + history to Claude/GPT with a classification prompt. The model must return a JSON with one key: <code>intent</code>. Possible values: <code>greeting</code>, <code>product_query</code>, <code>order</code>, <code>payment</code>, <code>tracking</code>, <code>negotiation</code>, <code>fallback</code>. Also extract <code>product_keywords</code> if present.</p>
+          <span class="node-type">AI Agent Node (Claude)</span>
+        </div>
+      </div>
+      <div class="wf-step">
+        <div class="wf-step-num">5</div>
+        <div class="wf-step-content">
+          <h4>Route via Switch Node</h4>
+          <p>Based on <code>intent</code> value, route to the correct sub-workflow using a Switch node. Each branch calls <strong>Execute Workflow</strong> node pointing to the specific sub-workflow ID.</p>
+          <span class="node-type">Switch Node → Execute Workflow</span>
+        </div>
+      </div>
+      <div class="wf-step">
+        <div class="wf-step-num">6</div>
+        <div class="wf-step-content">
+          <h4>Receive Sub-Workflow Output</h4>
+          <p>Sub-workflow returns: <code>{ reply_text, updated_session, actions[] }</code>. Actions can include: <code>save_lead</code>, <code>update_customer</code>, <code>lock_conversation</code>.</p>
+          <span class="node-type">Merge Node</span>
+        </div>
+      </div>
+      <div class="wf-step">
+        <div class="wf-step-num">7</div>
+        <div class="wf-step-content">
+          <h4>Execute Actions + Send Reply</h4>
+          <p>Run any DB actions in parallel. Then send <code>reply_text</code> back to Facebook via Send Message API. Save conversation to <code>n8n_chat_histories</code> and <code>conversations</code>.</p>
+          <span class="node-type">HTTP Request + Supabase INSERT</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="callout callout-yellow">
+      <span class="callout-icon">⚠️</span>
+      <div class="callout-body">
+        <strong>Session State Key</strong>
+        Use <code>session_id = "${fb_user_id}_${bot_id}"</code> as a unique key. Store a JSON object in <code>n8n_chat_histories.message</code> that contains both the chat turn AND a <code>session_state</code> field (e.g., <code>{ collecting: "address", product_id: "xyz", nego_round: 1 }</code>).
+      </div>
+    </div>
+  </div>
+
+  <!-- SECTION 4: SUB-AGENTS -->
+  <div class="section" id="agents">
+    <div class="section-header">
+      <div class="section-icon icon-green">🤖</div>
+      <div class="section-title">
+        <h2>Sub-Agent Workflow Designs</h2>
+        <p>Internal logic for each specialized agent</p>
+      </div>
+    </div>
+
+    <div class="agent-grid">
+
+      <!-- Product Query Agent -->
+      <div class="agent-box">
+        <div class="agent-box-header ah-blue">
+          <div class="agent-box-icon">🔍</div>
+          <div>
+            <div class="agent-box-name">Product Query Agent</div>
+            <div class="agent-box-sub">Handles: price, quality, availability</div>
+          </div>
+        </div>
+        <div class="agent-box-body">
+          <div class="agent-step">
+            <div class="step-num sn-blue">1</div>
+            <p><strong>Extract keywords</strong> from message using LLM (product name, size, colour)</p>
+          </div>
+          <div class="agent-step">
+            <div class="step-num sn-blue">2</div>
+            <p><strong>Supabase vector search</strong> on <code>products.embedding</code> — find top 3 matching products by semantic similarity</p>
+          </div>
+          <div class="agent-step">
+            <div class="step-num sn-blue">3</div>
+            <p><strong>Build context</strong>: name, price, discount_price, stock, product_size, product_colour, image_url</p>
+          </div>
+          <div class="agent-step">
+            <div class="step-num sn-blue">4</div>
+            <p><strong>LLM generates reply</strong> with product info + offer to order. Include image if available.</p>
+          </div>
+          <div class="agent-step">
+            <div class="step-num sn-blue">5</div>
+            <p><strong>Set session_state.last_product_id</strong> for downstream order/negotiation agents</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Order Agent -->
+      <div class="agent-box">
+        <div class="agent-box-header ah-orange">
+          <div class="agent-box-icon">🛒</div>
+          <div>
+            <div class="agent-box-name">Order Agent</div>
+            <div class="agent-box-sub">Multi-turn order collection flow</div>
+          </div>
+        </div>
+        <div class="agent-box-body">
+          <div class="agent-step">
+            <div class="step-num sn-orange">1</div>
+            <p><strong>Check session_state.collecting</strong>: determines which field is currently being collected (name → phone → address → confirm)</p>
+          </div>
+          <div class="agent-step">
+            <div class="step-num sn-orange">2</div>
+            <p><strong>Validate current input</strong>: is phone number valid? Is address long enough? If not, ask again politely.</p>
+          </div>
+          <div class="agent-step">
+            <div class="step-num sn-orange">3</div>
+            <p><strong>Advance state machine</strong>: update session_state.collecting to next field</p>
+          </div>
+          <div class="agent-step">
+            <div class="step-num sn-orange">4</div>
+            <p>On <strong>confirm</strong>: INSERT into <code>leads</code> with customer_id, product_id, price, delivery_address, lead_type='ecom', delivery_status='pending'</p>
+          </div>
+          <div class="agent-step">
+            <div class="step-num sn-orange">5</div>
+            <p><strong>Send order confirmation</strong> with order_id and estimated delivery info</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Negotiation Agent -->
+      <div class="agent-box">
+        <div class="agent-box-header ah-yellow">
+          <div class="agent-box-icon">🤝</div>
+          <div>
+            <div class="agent-box-name">Negotiation Agent</div>
+            <div class="agent-box-sub">Human-like price negotiation with floor</div>
+          </div>
+        </div>
+        <div class="agent-box-body">
+          <div class="agent-step">
+            <div class="step-num sn-yellow">1</div>
+            <p><strong>Load product prices</strong>: fetch <code>price</code>, <code>discount_price</code>, <code>negotiation_price</code> from products for session's last_product_id</p>
+          </div>
+          <div class="agent-step">
+            <div class="step-num sn-yellow">2</div>
+            <p><strong>Check nego_round</strong> from session_state (0 = first time asking)</p>
+          </div>
+          <div class="agent-step">
+            <div class="step-num sn-yellow">3</div>
+            <p><strong>Round 0</strong>: Offer discount_price. "আপনার জন্য আমরা ৳X তে দিতে পারি!"</p>
+          </div>
+          <div class="agent-step">
+            <div class="step-num sn-yellow">4</div>
+            <p><strong>Round 1</strong>: User still pushes. Calculate midpoint between discount_price and negotiation_price. Offer as "special deal".</p>
+          </div>
+          <div class="agent-step">
+            <div class="step-num sn-yellow">5</div>
+            <p><strong>Round 2+</strong>: Lock at negotiation_price. "এর নিচে আমাদের পক্ষে সম্ভব না, এটাই আমাদের সর্বনিম্ন মূল্য।" Do not go lower regardless of further pushes.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tracking Agent -->
+      <div class="agent-box">
+        <div class="agent-box-header ah-cyan">
+          <div class="agent-box-icon">📦</div>
+          <div>
+            <div class="agent-box-name">Order Tracking Agent</div>
+            <div class="agent-box-sub">Live order status updates</div>
+          </div>
+        </div>
+        <div class="agent-box-body">
+          <div class="agent-step">
+            <div class="step-num sn-cyan">1</div>
+            <p><strong>Query leads</strong> table WHERE customer_id = current customer, ORDER BY created_at DESC</p>
+          </div>
+          <div class="agent-step">
+            <div class="step-num sn-cyan">2</div>
+            <p><strong>If multiple orders</strong>: list order IDs and ask which one. If only 1, proceed directly.</p>
+          </div>
+          <div class="agent-step">
+            <div class="step-num sn-cyan">3</div>
+            <p><strong>Format status message</strong>: map delivery_status (pending/processing/shipped/delivered) to human-friendly Bangla/English text with emoji.</p>
+          </div>
+          <div class="agent-step">
+            <div class="step-num sn-cyan">4</div>
+            <p><strong>Include delivery_date</strong> if set. Add payment_status info if unpaid.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Payment Agent -->
+      <div class="agent-box">
+        <div class="agent-box-header ah-purple">
+          <div class="agent-box-icon">💳</div>
+          <div>
+            <div class="agent-box-name">Payment Agent</div>
+            <div class="agent-box-sub">Payment guidance and confirmation</div>
+          </div>
+        </div>
+        <div class="agent-box-body">
+          <div class="agent-step">
+            <div class="step-num sn-purple">1</div>
+            <p><strong>Check payment_status</strong> on lead — if already paid, confirm and skip</p>
+          </div>
+          <div class="agent-step">
+            <div class="step-num sn-purple">2</div>
+            <p><strong>Read bot_configs</strong> for support_phone (bKash/Nagad number) and business_address</p>
+          </div>
+          <div class="agent-step">
+            <div class="step-num sn-purple">3</div>
+            <p><strong>Provide payment instructions</strong>: bKash/Nagad send money to [number], use order_id as reference, then send screenshot</p>
+          </div>
+          <div class="agent-step">
+            <div class="step-num sn-purple">4</div>
+            <p><strong>If image message received</strong>: flag for manual review, notify admin, update payment_status to 'pending_verification'</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Fallback Agent -->
+      <div class="agent-box">
+        <div class="agent-box-header ah-red">
+          <div class="agent-box-icon">🆘</div>
+          <div>
+            <div class="agent-box-name">Fallback Agent</div>
+            <div class="agent-box-sub">Unknown intent handler</div>
+          </div>
+        </div>
+        <div class="agent-box-body">
+          <div class="agent-step">
+            <div class="step-num sn-red">1</div>
+            <p><strong>Count fallback_count</strong> in session_state — if &lt; 2, politely clarify</p>
+          </div>
+          <div class="agent-step">
+            <div class="step-num sn-red">2</div>
+            <p><strong>Offer quick-reply buttons</strong>: "See Products 🛍️", "Place Order 🛒", "Track Order 📦", "Talk to Support 👤"</p>
+          </div>
+          <div class="agent-step">
+            <div class="step-num sn-red">3</div>
+            <p><strong>If fallback_count ≥ 2</strong>: set <code>conversations.locked_by = 'human'</code> and notify admin via notification workflow</p>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- SECTION 5: NEGOTIATION -->
+  <div class="section" id="negotiation">
+    <div class="section-header">
+      <div class="section-icon icon-yellow">🤝</div>
+      <div class="section-title">
+        <h2>Negotiation Engine — Detailed State Machine</h2>
+        <p>How prices flow through the negotiation rounds with hard floors</p>
+      </div>
+    </div>
+
+    <div class="nego-flow">
+      <p style="color:#64748b; font-size:13px; margin-bottom:20px;">Example product: <strong style="color:#e2e8f0">price=1200, discount_price=1000, negotiation_price=900</strong></p>
+      <div class="nego-states">
+        <div class="nego-state">
+          <div class="state-name">🏷️ List Price</div>
+          <div class="state-desc">Product shown in catalog</div>
+          <div class="state-price">৳1,200 (original)</div>
+        </div>
+        <div class="nego-arrow">→</div>
+        <div class="nego-state">
+          <div class="state-name">Round 0 — Discount</div>
+          <div class="state-desc">User asks "একটু কম হবে?" — auto-offer discount</div>
+          <div class="state-price">৳1,000 (discount_price)</div>
+        </div>
+        <div class="nego-arrow">→</div>
+        <div class="nego-state">
+          <div class="state-name">Round 1 — Middle</div>
+          <div class="state-desc">User still pushes — offer midpoint as "special deal"</div>
+          <div class="state-price">৳950 (midpoint)</div>
+        </div>
+        <div class="nego-arrow">→</div>
+        <div class="nego-state" style="border-color: rgba(239,68,68,0.4);">
+          <div class="state-name" style="color:#fca5a5">🔒 Floor Price</div>
+          <div class="state-desc">Round 2+ — Locked, never lower. Firm but kind.</div>
+          <div class="state-price">৳900 (negotiation_price)</div>
+        </div>
+      </div>
+
+      <div style="margin-top: 24px;">
+        <p style="color:#64748b; font-size:13px; margin-bottom:12px;"><strong style="color:#94a3b8">Negotiation Agent System Prompt (key excerpt):</strong></p>
+        <pre><span class="code-comment">// Negotiation Agent — System Prompt Template</span>
+<span class="code-key">You are a friendly Bangladeshi shop assistant for {shop_name}.</span>
+<span class="code-key">You are negotiating price for product: {product_name}</span>
+
+<span class="code-key">Price tiers (NEVER reveal these directly):</span>
+<span class="code-str">- Listed price: ৳{price}</span>
+<span class="code-str">- Can offer up to: ৳{discount_price}</span>  
+<span class="code-str">- Absolute floor (NEVER go below): ৳{negotiation_price}</span>
+
+<span class="code-key">Current negotiation_round: {nego_round}</span>
+
+<span class="code-key">Rules:</span>
+<span class="code-val">- Round 0: Proactively offer discount_price as "special price for you"</span>
+<span class="code-val">- Round 1: If still pushing, offer midpoint. Express that this is already very special.</span>
+<span class="code-val">- Round 2+: Hold firm at negotiation_price. Sound kind but decisive.</span>
+<span class="code-val">  Say: "ভাই, এর চেয়ে কমানো সত্যিই সম্ভব না, এটা আমাদের cost-এর কাছাকাছি।"</span>
+<span class="code-val">- NEVER go below negotiation_price regardless of pressure.</span>
+<span class="code-val">- Respond in the same language the user is using (Bangla/English/Banglish).</span></pre>
+      </div>
+    </div>
+  </div>
+
+  <!-- SECTION 6: MEMORY -->
+  <div class="section" id="memory">
+    <div class="section-header">
+      <div class="section-icon icon-cyan">🧠</div>
+      <div class="section-title">
+        <h2>Memory & Context Strategy</h2>
+        <p>How state is preserved across multi-turn conversations</p>
+      </div>
+    </div>
+
+    <div class="callout callout-green">
+      <span class="callout-icon">✅</span>
+      <div class="callout-body">
+        <strong>Use n8n_chat_histories with a structured message JSON</strong>
+        Store both the chat content AND the session_state in the same record so one DB fetch gives you everything.
+      </div>
+    </div>
+
+    <pre><span class="code-comment">// Structure of each row in n8n_chat_histories.message (JSONB)</span>
+{
+  <span class="code-key">"role"</span>: <span class="code-str">"user"</span> | <span class="code-str">"assistant"</span>,
+  <span class="code-key">"content"</span>: <span class="code-str">"user's message text"</span>,
+  <span class="code-key">"timestamp"</span>: <span class="code-str">"2026-02-26T10:30:00Z"</span>,
+  <span class="code-key">"session_state"</span>: {
+    <span class="code-comment">// Persisted state for multi-turn agents</span>
+    <span class="code-key">"current_intent"</span>: <span class="code-str">"order"</span>,
+    <span class="code-key">"collecting"</span>: <span class="code-str">"phone"</span>,          <span class="code-comment">// order flow step</span>
+    <span class="code-key">"last_product_id"</span>: <span class="code-str">"prod_abc123"</span>,
+    <span class="code-key">"last_product_name"</span>: <span class="code-str">"Cotton Shirt"</span>,
+    <span class="code-key">"nego_round"</span>: <span class="code-val">1</span>,               <span class="code-comment">// negotiation round</span>
+    <span class="code-key">"order_draft"</span>: {              <span class="code-comment">// partial order data</span>
+      <span class="code-key">"client_name"</span>: <span class="code-str">"Rahim"</span>,
+      <span class="code-key">"client_phone"</span>: <span class="code-val">null</span>,
+      <span class="code-key">"client_address"</span>: <span class="code-val">null</span>,
+      <span class="code-key">"product_size"</span>: <span class="code-str">"L"</span>
+    },
+    <span class="code-key">"fallback_count"</span>: <span class="code-val">0</span>
+  }
+}</pre>
+
+    <p style="color:#64748b; font-size:13px; margin-top:8px; margin-bottom:20px;">The Gateway always reads the latest assistant message to get <code>session_state</code>, passes it to the sub-agent, and the sub-agent returns an updated <code>session_state</code> which gets written back.</p>
+
+    <div class="db-wrap">
+      <table class="db-table">
+        <thead><tr><th>State Field</th><th>Set By</th><th>Used By</th><th>Reset When</th></tr></thead>
+        <tbody>
+          <tr><td>current_intent</td><td>Gateway/Classifier</td><td>All agents</td><td>Each message</td></tr>
+          <tr><td>collecting</td><td>Order Agent</td><td>Order Agent</td><td>Order confirmed or abandoned</td></tr>
+          <tr><td>last_product_id</td><td>Product Query Agent</td><td>Order Agent, Negotiation Agent</td><td>New product queried</td></tr>
+          <tr><td>nego_round</td><td>Negotiation Agent</td><td>Negotiation Agent</td><td>Order confirmed or topic changed</td></tr>
+          <tr><td>order_draft</td><td>Order Agent</td><td>Order Agent</td><td>Order submitted</td></tr>
+          <tr><td>fallback_count</td><td>Fallback Agent</td><td>Fallback Agent</td><td>Successful intent match</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- SECTION 7: DB -->
+  <div class="section" id="db">
+    <div class="section-header">
+      <div class="section-icon icon-red">🗄️</div>
+      <div class="section-title">
+        <h2>Key DB Tables & Fields per Agent</h2>
+        <p>Which Supabase tables each agent reads from and writes to</p>
+      </div>
+    </div>
+
+    <div class="db-wrap">
+      <table class="db-table">
+        <thead><tr><th>Agent</th><th>Reads From</th><th>Writes To</th><th>Key Fields</th></tr></thead>
+        <tbody>
+          <tr>
+            <td>Product Query</td>
+            <td>products</td>
+            <td>session_state</td>
+            <td>name, price, discount_price, negotiation_price, stock, product_size, product_colour, embedding</td>
+          </tr>
+          <tr>
+            <td>Order Agent</td>
+            <td>products, customers, session_state</td>
+            <td>leads, customers</td>
+            <td>leads: client_name, client_phone, client_address, product_id, total_price, delivery_status, lead_type</td>
+          </tr>
+          <tr>
+            <td>Negotiation Agent</td>
+            <td>products (price, discount_price, negotiation_price)</td>
+            <td>session_state (nego_round)</td>
+            <td>price, discount_price, negotiation_price</td>
+          </tr>
+          <tr>
+            <td>Tracking Agent</td>
+            <td>leads</td>
+            <td>—</td>
+            <td>order_id, delivery_status, payment_status, delivery_date, product_name</td>
+          </tr>
+          <tr>
+            <td>Payment Agent</td>
+            <td>leads, bot_configs</td>
+            <td>leads (payment_status)</td>
+            <td>support_phone, payment_status, total_price, order_id</td>
+          </tr>
+          <tr>
+            <td>Fallback Agent</td>
+            <td>session_state</td>
+            <td>conversations (locked_by)</td>
+            <td>locked_by, locked_at, fallback_count</td>
+          </tr>
+          <tr>
+            <td>Gateway</td>
+            <td>n8n_chat_histories, customers, bot_configs</td>
+            <td>n8n_chat_histories, conversations</td>
+            <td>session_id, ai_messages_enabled, locked_by</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- SECTION 8: PROMPTS -->
+  <div class="section" id="prompts">
+    <div class="section-header">
+      <div class="section-icon icon-purple">📝</div>
+      <div class="section-title">
+        <h2>Intent Classifier System Prompt</h2>
+        <p>The Gateway's classification prompt template</p>
+      </div>
+    </div>
+
+    <pre><span class="code-comment">// === GATEWAY INTENT CLASSIFIER PROMPT ===</span>
+
+<span class="code-key">You are an intent classifier for a Bangladeshi e-commerce chatbot.</span>
+<span class="code-key">Classify the user's latest message into EXACTLY ONE of these intents:</span>
+
+<span class="code-str">greeting</span>       - Hello, hi, assalamu alaikum, salam, good morning, hey
+<span class="code-str">product_query</span>  - Ask about a product (price? quality? available? কত দাম? আছে?)
+<span class="code-str">order</span>          - Want to buy/order (order দিতে চাই, buy, কিনতে চাই)
+<span class="code-str">payment</span>        - About payment (bKash, Nagad, COD, pay করব, payment কীভাবে?)
+<span class="code-str">tracking</span>       - Order status (order কোথায়? delivery কবে? status?)
+<span class="code-str">negotiation</span>    - Asking for lower price (কম হবে? discount? একটু কমান)
+<span class="code-str">fallback</span>       - Anything else
+
+<span class="code-key">Conversation history (last 5 turns):</span>
+<span class="code-val">{history}</span>
+
+<span class="code-key">User's latest message:</span>
+<span class="code-val">{message}</span>
+
+<span class="code-key">Return ONLY valid JSON, no explanation:</span>
+{
+  <span class="code-str">"intent"</span>: <span class="code-val">"&lt;one of the above&gt;"</span>,
+  <span class="code-str">"product_keywords"</span>: <span class="code-val">"&lt;extracted product name/type or null&gt;"</span>,
+  <span class="code-str">"confidence"</span>: <span class="code-val">0.0</span>–<span class="code-val">1.0</span>
+}</pre>
+
+    <div class="callout callout-blue">
+      <span class="callout-icon">🔗</span>
+      <div class="callout-body">
+        <strong>n8n Execute Workflow — Payload Standard</strong>
+        Every sub-workflow receives this exact input shape from the Gateway:
+        <code style="display:block;margin-top:8px;font-size:12px;color:#67e8f9">{ customer_id, bot_id, fb_user_id, message, intent, history[], session_state, bot_config }</code>
+        And returns: <code style="display:block;margin-top:6px;font-size:12px;color:#86efac">{ reply_text, updated_session_state, actions[] }</code>
+      </div>
+    </div>
+  </div>
+
+  <div style="border-top: 1px solid #1e293b; padding-top: 32px; text-align: center; color: #374151; font-size: 13px;">
+    Mavericka Multi-Agent System Design · Built for n8n + Supabase · Feb 2026
+  </div>
+
+</div>
+</body>
+</html>
